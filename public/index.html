@@ -141,6 +141,12 @@
   <canvas id="gl"></canvas>
   <div class="vignette"></div>
   <div id="loading">🎱 テーブルを準備中…</div>
+<div id="errToast" style="position:absolute;left:8px;bottom:8px;z-index:99;max-width:70%;background:rgba(120,20,20,.92);color:#fff;font-size:11px;line-height:1.4;padding:8px 10px;border-radius:10px;display:none;white-space:pre-wrap;word-break:break-all"></div>
+<script>
+window.__showErr = (msg) => { const el = document.getElementById('errToast'); if (el) { el.style.display = 'block'; el.textContent = String(msg).slice(0, 400); } };
+window.addEventListener('error', (e) => window.__showErr('Error: ' + (e.message || e.type)));
+window.addEventListener('unhandledrejection', (e) => window.__showErr('Rejection: ' + (e.reason && e.reason.message || e.reason)));
+</script>
 
   <div id="topbar" class="hidden">
     <div class="players" id="playersBar">待機中…</div>
@@ -939,9 +945,13 @@ function frame() {
     }
   }
   guideTex.offset.x -= 0.014;
-  updateGuide(balls);
-  updateCamera(display[0]);
-  renderer.render(scene, camera);
+  try {
+    updateGuide(balls);
+    updateCamera(display[0]);
+    renderer.render(scene, camera);
+  } catch (err) {
+    if (!frame.__errShown) { frame.__errShown = true; window.__showErr('Render: ' + (err && err.message || err)); }
+  }
 }
 frame();
 
