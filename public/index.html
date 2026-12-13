@@ -46,7 +46,7 @@
 
   /* 右：キューを引いて放つ */
   #pullWrap{position:absolute;right:calc(12px + env(safe-area-inset-right));top:50%;transform:translateY(-50%);
-    height:min(68%,340px);display:flex;flex-direction:column;align-items:center;gap:8px;z-index:5}
+    height:min(80%,430px);display:flex;flex-direction:column;align-items:center;gap:8px;z-index:5}
   #pullLabel{font-size:12px;font-weight:800;text-shadow:0 1px 5px #000;text-align:center;line-height:1.35}
   #pullTrack{flex:1;width:52px;border-radius:999px;background:rgba(10,16,26,.55);
     border:1px solid rgba(255,255,255,.25);position:relative;touch-action:none;cursor:grab;backdrop-filter:blur(6px);overflow:hidden}
@@ -388,7 +388,7 @@ $('pullTrack').addEventListener('pointermove', (e) => {
   if (!pullDrag) return;
   e.preventDefault();
   const d = localDelta(e.clientX - pullDrag.startX, e.clientY - pullDrag.startY);
-  setCharge(d.dy / 230);
+  setCharge(d.dy / 380);
 });
 for (const ev of ['pointerup', 'pointercancel']) $('pullTrack').addEventListener(ev, () => {
   if (!pullDrag) return;
@@ -401,7 +401,7 @@ window.addEventListener('keydown', (e) => {
   if (e.code !== 'Space' || e.repeat || !myTurn() || state.ballInHand) return;
   if (document.activeElement && document.activeElement.tagName === 'INPUT') return;
   e.preventDefault();
-  spaceTimer = setInterval(() => setCharge(charge + 0.02), 30);
+  spaceTimer = setInterval(() => setCharge(charge + 0.011), 30);
 });
 window.addEventListener('keyup', (e) => {
   if (e.code !== 'Space') return;
@@ -754,7 +754,7 @@ function handleDrag(e, isDown) {
       if (!gesture.mode && total.dy > 26 && total.dy > Math.abs(total.dx) * 1.15) gesture.mode = 'pull';
       else if (!gesture.mode && Math.abs(total.dx) > 8) gesture.mode = 'aim';
       if (gesture.mode === 'pull') {
-        setCharge((total.dy - 14) / 240);
+        setCharge((total.dy - 14) / 380);
       } else if (lastPointer) {
         const d = localDelta(e.clientX - lastPointer.x, e.clientY - lastPointer.y);
         aimAngle += d.dx * 0.0032;
@@ -836,9 +836,18 @@ function updateGuide(balls) {
   guide.computeLineDistances();
   /* キュー：手玉の後ろ、少し浮かせて構える */
   const pull = 0.16 + charge * 0.95 + (charge > 0.01 ? 0 : Math.sin(performance.now() / 420) * 0.02);
-  cueGroup.position.set(c3.x - dx * (1.72 + pull), 0.24, c3.z - dy * (1.72 + pull));
+  /* 先端の高さ＝手玉中心＋スピン上下、横位置＝スピン左右。尻側が少し上がる傾き */
+  const elev = 0.07;
+  const tipY = BR * S + spinY * 0.055;
+  const groupY = tipY + Math.sin(elev) * 1.695;
+  const side = spinX * 0.055;
+  cueGroup.position.set(
+    c3.x - dx * (1.72 + pull) - dy * side,
+    groupY,
+    c3.z - dy * (1.72 + pull) + dx * side
+  );
   cueGroup.rotation.set(0, -aimAngle, 0);
-  cueGroup.rotateZ(0.045);
+  cueGroup.rotateZ(-elev);
 }
 
 function frame() {
