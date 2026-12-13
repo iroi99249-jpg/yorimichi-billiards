@@ -1,0 +1,1 @@
+{"description":"Webでみんなで遊べる8ボール・ビリヤード（部屋コード対戦・観戦・CPU）","engines":{"node":">=18"},"name":"yorimichi-billiards","private":true,"scripts":{"start":"node server.js","test":"node test/smoke.mjs"},"type":"commonjs","version":"0.1.0"}
