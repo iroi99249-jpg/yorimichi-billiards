@@ -48,11 +48,13 @@
   #pullWrap{position:absolute;right:calc(12px + env(safe-area-inset-right));top:72px;bottom:14px;
     display:flex;flex-direction:column;align-items:center;gap:8px;z-index:6}
   #pullLabel{font-size:12px;font-weight:800;text-shadow:0 1px 5px #000;text-align:center;line-height:1.35}
-  #pullTrack{flex:1;width:58px;border-radius:999px;background:rgba(10,16,26,.55);
-    border:1px solid rgba(255,255,255,.25);position:relative;touch-action:none;cursor:grab;backdrop-filter:blur(6px);overflow:hidden}
+  #pullTrack{flex:1;width:82px;min-height:190px;border-radius:999px;background:rgba(10,16,26,.62);
+    border:1px solid rgba(255,255,255,.32);position:relative;touch-action:none;cursor:grab;backdrop-filter:blur(8px);
+    overflow:hidden;box-shadow:0 5px 18px rgba(0,0,0,.28);}
+  #pullTrack:active{border-color:rgba(85,214,245,.8);background:rgba(10,20,32,.78)}
   #pullFill{position:absolute;left:0;right:0;top:0;height:0;pointer-events:none;
-    background:linear-gradient(180deg,#2e9e6b,#f5c451 62%,#e85454);opacity:.85}
-  #pullCue{position:absolute;left:50%;top:8px;width:10px;height:64px;border-radius:6px;pointer-events:none;
+    background:linear-gradient(180deg,#2e9e6b,#f5c451 62%,#e85454);opacity:.88}
+  #pullCue{position:absolute;left:50%;top:8px;width:16px;height:72px;border-radius:9px;pointer-events:none;
     transform:translateX(-50%);background:linear-gradient(180deg,#3a6ea5 0 8%,#e8c890 8% 62%,#173a52 62% 100%);
     box-shadow:0 3px 10px rgba(0,0,0,.55)}
   #pullPct{font-size:14px;font-weight:800;text-shadow:0 1px 5px #000;min-height:18px}
@@ -378,28 +380,40 @@ function releaseCharge() {
   if (p >= 0.07) shootNow(p);
 }
 let pullDrag = null;
-$('pullTrack').addEventListener('pointerdown', (e) => {
+const pullTrack = $('pullTrack');
+pullTrack.addEventListener('pointerdown', (e) => {
   e.preventDefault();
-  if (!myTurn() || state.ballInHand) return;
-  pullDrag = { startY: e.clientY, startX: e.clientX, hold: 0 };
-  try { $('pullTrack').setPointerCapture(e.pointerId); } catch (_) {}
-  /* 押さえているだけでも溜まる（引く操作の取りこぼし対策） */
+  if (!myTurn() || state.ballInHand || pullDrag) return;
+  pullDrag = { pointerId: e.pointerId, startX: e.clientX, startY: e.clientY, hold: 0 };
+  try { pullTrack.setPointerCapture(e.pointerId); } catch (_) {}
+  /* 指を置いたままでも少しずつ溜まる。ドラッグ操作を優先し、補助チャージは控えめにする */
   pullDrag.timer = setInterval(() => {
-    pullDrag.hold = Math.min(1, pullDrag.hold + 0.012);
+    if (!pullDrag) return;
+    pullDrag.hold = Math.min(1, pullDrag.hold + 0.008);
     if (pullDrag.hold > charge) setCharge(pullDrag.hold);
-  }, 30);
+  }, 40);
 });
-$('pullTrack').addEventListener('pointermove', (e) => {
-  if (!pullDrag) return;
+pullTrack.addEventListener('pointermove', (e) => {
+  if (!pullDrag || e.pointerId !== pullDrag.pointerId) return;
   e.preventDefault();
   const d = localDelta(e.clientX - pullDrag.startX, e.clientY - pullDrag.startY);
-  setCharge(Math.max(pullDrag.hold, Math.abs(d.dy) / 380));
+  /* トラックの長さに合わせて、短いドラッグでも最大パワーまで届く */
+  const travel = Math.max(170, pullTrack.clientHeight - 72);
+  const dragPower = Math.min(1, Math.abs(d.dy) / travel);
+  setCharge(Math.max(pullDrag.hold, dragPower));
 });
-for (const ev of ['pointerup', 'pointercancel']) $('pullTrack').addEventListener(ev, () => {
+function finishPull(cancelled = false) {
   if (!pullDrag) return;
   clearInterval(pullDrag.timer);
   pullDrag = null;
-  releaseCharge();
+  if (cancelled) setCharge(0);
+  else releaseCharge();
+}
+pullTrack.addEventListener('pointerup', (e) => {
+  if (pullDrag && e.pointerId === pullDrag.pointerId) finishPull(false);
+});
+pullTrack.addEventListener('pointercancel', (e) => {
+  if (pullDrag && e.pointerId === pullDrag.pointerId) finishPull(true);
 });
 /* PC：スペース長押しで溜めて放つ */
 let spaceTimer = null;
