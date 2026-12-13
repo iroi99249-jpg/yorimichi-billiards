@@ -54,9 +54,9 @@
   #pullTrack:active{border-color:rgba(85,214,245,.8);background:rgba(10,20,32,.78)}
   #pullFill{position:absolute;left:0;right:0;top:0;height:0;pointer-events:none;
     background:linear-gradient(180deg,#2e9e6b,#f5c451 62%,#e85454);opacity:.88}
-  #pullCue{position:absolute;left:50%;top:8px;width:16px;height:72px;border-radius:9px;pointer-events:none;
-    transform:translateX(-50%);background:linear-gradient(180deg,#3a6ea5 0 8%,#e8c890 8% 62%,#173a52 62% 100%);
-    box-shadow:0 3px 10px rgba(0,0,0,.55)}
+  #pullCue{position:absolute;left:50%;top:10px;width:40px;height:calc(100% - 20px);border-radius:20px;pointer-events:none;
+    transform:translateX(-50%);background:linear-gradient(180deg,#3a6ea5 0 5%,#e8c890 5% 62%,#173a52 62% 100%);
+    box-shadow:0 3px 12px rgba(0,0,0,.6),inset 0 0 0 2px rgba(255,255,255,.18)}
   #pullPct{font-size:14px;font-weight:800;text-shadow:0 1px 5px #000;min-height:18px}
   #placeBtn{position:absolute;right:calc(12px + env(safe-area-inset-right));bottom:calc(14px + env(safe-area-inset-bottom));
     height:64px;padding:0 26px;font-size:17px;z-index:6}
@@ -369,9 +369,9 @@ function localDelta(dx, dy) { return isRotated() ? { dx: dy, dy: -dx } : { dx, d
 function setCharge(p) {
   charge = Math.max(0, Math.min(1, p));
   $('pullFill').style.height = (charge * 100) + '%';
-  const track = $('pullTrack');
-  const travel = Math.max(0, track.clientHeight - 80);
-  $('pullCue').style.top = (8 + charge * travel) + 'px';
+  const track = $('pullTrack'), cue = $('pullCue');
+  const travel = Math.max(0, track.clientHeight - cue.offsetHeight - 20);
+  cue.style.top = (10 + charge * travel) + 'px';
   $('pullPct').textContent = charge > 0.01 ? Math.round(charge * 100) + '%' : '';
 }
 function releaseCharge() {
@@ -383,7 +383,7 @@ let pullDrag = null;
 const pullTrack = $('pullTrack');
 pullTrack.addEventListener('pointerdown', (e) => {
   e.preventDefault();
-  if (!myTurn() || state.ballInHand || pullDrag) return;
+  if (!myTurn() || state.ballInHand) return;
   pullDrag = { pointerId: e.pointerId, startX: e.clientX, startY: e.clientY };
   try { pullTrack.setPointerCapture(e.pointerId); } catch (_) {}
 });
@@ -408,6 +408,9 @@ pullTrack.addEventListener('pointerup', (e) => {
 pullTrack.addEventListener('pointercancel', (e) => {
   if (pullDrag && e.pointerId === pullDrag.pointerId) finishPull(true);
 });
+window.addEventListener('pointerup', () => { if (pullDrag) finishPull(false); });
+window.addEventListener('pointercancel', () => { if (pullDrag) finishPull(true); });
+window.addEventListener('blur', () => { if (pullDrag) finishPull(true); });
 /* PC：スペース長押しで溜めて放つ */
 let spaceTimer = null;
 window.addEventListener('keydown', (e) => {
@@ -548,7 +551,15 @@ $('loading').classList.add('hidden');
 
 const app = $('app'), canvas = $('gl');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+canvas.addEventListener('webglcontextlost', (e) => {
+  e.preventDefault();
+  const el = $('loading');
+  el.textContent = '3D表示が止まったよ。タップで再読み込み';
+  el.classList.remove('hidden');
+  el.onclick = () => location.reload();
+});
+canvas.addEventListener('webglcontextrestored', () => { $('loading').classList.add('hidden'); resize(); });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 const scene = new THREE.Scene();
@@ -571,7 +582,7 @@ scene.add(new THREE.HemisphereLight(0xd8f2ff, 0x1a2a33, 0.95));
 const key = new THREE.DirectionalLight(0xffffff, 2.6);
 key.position.set(3.5, 7, 2.5);
 key.castShadow = true;
-key.shadow.mapSize.set(2048, 2048);
+key.shadow.mapSize.set(1024, 1024);
 key.shadow.camera.left = -7; key.shadow.camera.right = 7;
 key.shadow.camera.top = 5; key.shadow.camera.bottom = -5;
 scene.add(key);
