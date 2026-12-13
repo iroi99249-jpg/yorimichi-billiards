@@ -24,7 +24,8 @@
     border-radius:999px;padding:6px 12px;font-size:13px}
   .chip b{letter-spacing:.14em;color:var(--accent)}
   button{font:inherit;color:var(--text);background:var(--panel2);border:1px solid rgba(255,255,255,.16);
-    border-radius:12px;padding:10px 16px;cursor:pointer;transition:transform .08s, background .15s, opacity .15s}
+    border-radius:12px;padding:10px 16px;cursor:pointer;transition:transform .08s, background .15s, opacity .15s;
+    user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:manipulation}
   button:active{transform:translateY(1px) scale(.99)}
   button:disabled{opacity:.38;cursor:default}
   button.primary{background:linear-gradient(180deg,#7fe3fb,#35b9dd);color:#06222e;border:none;font-weight:800;
@@ -315,10 +316,26 @@ $('placeBtn').onclick = () => {
 $('power').oninput = () => { $('powerLabel').textContent = $('power').value + '%'; };
 const fineAim = (d) => { aimAngle += d; };
 let aimTimer = null;
+function stopAim() { if (aimTimer) { clearInterval(aimTimer); aimTimer = null; } }
+// 指を離した合図を取りこぼしても回り続けないよう、画面全体で止める＋長押し上限つき
+for (const ev of ['pointerup', 'pointercancel', 'touchend', 'touchcancel']) window.addEventListener(ev, stopAim, { passive: true });
+window.addEventListener('blur', stopAim);
+document.addEventListener('visibilitychange', stopAim);
 for (const [id, d] of [['aimL', -0.0016], ['aimR', 0.0016]]) {
   const btn = $(id);
-  btn.addEventListener('pointerdown', (e) => { e.preventDefault(); fineAim(d); aimTimer = setInterval(() => fineAim(d), 50); });
-  for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) btn.addEventListener(ev, () => clearInterval(aimTimer));
+  btn.addEventListener('contextmenu', (e) => e.preventDefault());
+  btn.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    stopAim();
+    try { btn.setPointerCapture(e.pointerId); } catch (_) {}
+    fineAim(d);
+    const started = Date.now();
+    aimTimer = setInterval(() => {
+      if (Date.now() - started > 2500) { stopAim(); return; }
+      fineAim(d);
+    }, 50);
+  });
+  for (const ev of ['pointerup', 'pointerleave', 'pointercancel', 'lostpointercapture']) btn.addEventListener(ev, stopAim);
 }
 // スピン
 $('spinPad').addEventListener('pointerdown', (e) => {
