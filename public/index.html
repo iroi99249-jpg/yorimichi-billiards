@@ -7,7 +7,9 @@
 <meta name="description" content="Webでみんなで遊べる3D 8ボール・ビリヤード。部屋コードで対戦・観戦。">
 <style>
   :root{--accent:#55d6f5;--gold:#f5c451;--text:#eef7fb;--muted:#9fb6c4}
-  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;
+    user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+  input{user-select:text;-webkit-user-select:text}
   html,body{margin:0;padding:0;background:#05090f;color:var(--text);overflow:hidden;height:100dvh;
     font-family:"Hiragino Kaku Gothic ProN","Hiragino Sans","Noto Sans JP",system-ui,sans-serif}
   /* 横画面固定：縦向きのときは画面全体を90度回して横画面として表示する（iPhoneは向きロック不可のため） */
@@ -42,18 +44,18 @@
     overflow:hidden;text-overflow:ellipsis;white-space:nowrap;pointer-events:none}
   .icon-btn{width:42px;height:42px;padding:0;border-radius:50%;font-size:18px;display:grid;place-items:center;flex:none}
 
-  /* 右：パワー＋打つ */
-  #powerWrap{position:absolute;right:calc(14px + env(safe-area-inset-right));top:50%;transform:translateY(-58%);
-    display:flex;flex-direction:column;align-items:center;gap:8px;z-index:5}
-  #powerLabel{font-size:13px;font-weight:800;text-shadow:0 1px 5px #000}
-  #powerTrack{width:34px;height:min(42dvh,300px);border-radius:999px;background:rgba(10,16,26,.62);
-    border:1px solid rgba(255,255,255,.25);position:relative;touch-action:none;cursor:pointer;backdrop-filter:blur(6px)}
-  #powerFill{position:absolute;left:0;right:0;bottom:0;border-radius:999px;pointer-events:none;
-    background:linear-gradient(0deg,#2e9e6b,#f5c451 62%,#e85454)}
-  #powerThumb{position:absolute;left:50%;width:42px;height:42px;border-radius:50%;background:#fff;border:3px solid #123;
-    transform:translate(-50%,50%);pointer-events:none;box-shadow:0 3px 12px rgba(0,0,0,.55)}
-  #shootBtn{position:absolute;right:calc(12px + env(safe-area-inset-right));bottom:calc(14px + env(safe-area-inset-bottom));
-    width:92px;height:92px;border-radius:50%;font-size:20px;z-index:6;box-shadow:0 10px 30px rgba(85,214,245,.4)}
+  /* 右：キューを引いて放つ */
+  #pullWrap{position:absolute;right:calc(12px + env(safe-area-inset-right));top:50%;transform:translateY(-50%);
+    height:min(68%,340px);display:flex;flex-direction:column;align-items:center;gap:8px;z-index:5}
+  #pullLabel{font-size:12px;font-weight:800;text-shadow:0 1px 5px #000;text-align:center;line-height:1.35}
+  #pullTrack{flex:1;width:52px;border-radius:999px;background:rgba(10,16,26,.55);
+    border:1px solid rgba(255,255,255,.25);position:relative;touch-action:none;cursor:grab;backdrop-filter:blur(6px);overflow:hidden}
+  #pullFill{position:absolute;left:0;right:0;top:0;height:0;pointer-events:none;
+    background:linear-gradient(180deg,#2e9e6b,#f5c451 62%,#e85454);opacity:.85}
+  #pullCue{position:absolute;left:50%;top:8px;width:10px;height:64px;border-radius:6px;pointer-events:none;
+    transform:translateX(-50%);background:linear-gradient(180deg,#3a6ea5 0 8%,#e8c890 8% 62%,#173a52 62% 100%);
+    box-shadow:0 3px 10px rgba(0,0,0,.55)}
+  #pullPct{font-size:14px;font-weight:800;text-shadow:0 1px 5px #000;min-height:18px}
   #placeBtn{position:absolute;right:calc(12px + env(safe-area-inset-right));bottom:calc(14px + env(safe-area-inset-bottom));
     height:64px;padding:0 26px;font-size:17px;z-index:6}
 
@@ -62,7 +64,7 @@
     display:flex;align-items:flex-end;gap:12px;z-index:5}
   .spin-box{text-align:center}
   .spin-box .cap{font-size:10px;color:var(--muted);margin-top:3px;text-shadow:0 1px 4px #000}
-  #spinPad{width:58px;height:58px;border-radius:50%;position:relative;cursor:pointer;touch-action:none;
+  #spinPad{width:76px;height:76px;border-radius:50%;position:relative;cursor:pointer;touch-action:none;
     background:radial-gradient(circle at 35% 30%,#ffffff,#d9dee2 70%,#aeb8bf);border:2px solid rgba(255,255,255,.4);
     box-shadow:0 6px 18px rgba(0,0,0,.5)}
   #spinPad::before,#spinPad::after{content:"";position:absolute;background:rgba(0,0,0,.14)}
@@ -113,6 +115,23 @@
     border:1px solid rgba(255,255,255,.2);padding:8px 14px;border-radius:999px;opacity:0;transition:.3s;z-index:6;pointer-events:none}
   #stampPop.show{opacity:1}
   #loading{position:absolute;inset:0;display:grid;place-items:center;z-index:60;background:#0a111e;font-size:15px;color:var(--muted)}
+  /* スピン拡大セレクター */
+  #spinOverlay{position:absolute;inset:0;background:rgba(5,10,18,.62);z-index:35;display:flex;backdrop-filter:blur(2px)}
+  #spinCard{margin:auto;background:rgba(14,20,32,.96);border:1px solid rgba(85,214,245,.4);border-radius:20px;
+    padding:16px 20px;text-align:center;box-shadow:0 24px 60px rgba(0,0,0,.6)}
+  #spinCard h2{margin:0 0 4px;font-size:16px}
+  #spinCard p{margin:0 0 12px;color:var(--muted);font-size:12px}
+  #spinBig{width:min(54vmin,210px);height:min(54vmin,210px);margin:0 auto;border-radius:50%;position:relative;cursor:pointer;touch-action:none;
+    background:radial-gradient(circle at 35% 30%,#ffffff,#d9dee2 70%,#aeb8bf);border:3px solid rgba(255,255,255,.45);
+    box-shadow:0 14px 36px rgba(0,0,0,.55)}
+  #spinBig::before,#spinBig::after{content:"";position:absolute;background:rgba(0,0,0,.16)}
+  #spinBig::before{left:50%;top:10px;bottom:10px;width:1.5px}
+  #spinBig::after{top:50%;left:10px;right:10px;height:1.5px}
+  #spinBig .ring{position:absolute;inset:19%;border:1.5px dashed rgba(0,0,0,.22);border-radius:50%;pointer-events:none}
+  #spinBigDot{position:absolute;width:26px;height:26px;border-radius:50%;background:#d33;border:3px solid #fff;
+    transform:translate(-50%,-50%);left:50%;top:50%;pointer-events:none;box-shadow:0 2px 8px rgba(0,0,0,.4)}
+  .spin-labels{display:flex;justify-content:space-between;color:var(--muted);font-size:11px;margin-top:8px}
+  #spinBtns{display:flex;gap:10px;justify-content:center;margin-top:14px}
 </style>
 </head>
 <body>
@@ -129,11 +148,11 @@
   </div>
   <div id="stampPop"></div>
 
-  <div id="powerWrap" class="hidden">
-    <div id="powerLabel">45%</div>
-    <div id="powerTrack"><div id="powerFill"></div><div id="powerThumb"></div></div>
+  <div id="pullWrap" class="hidden">
+    <div id="pullLabel">引いて<br>放つ</div>
+    <div id="pullTrack"><div id="pullFill"></div><div id="pullCue"></div></div>
+    <div id="pullPct"></div>
   </div>
-  <button class="primary hidden" id="shootBtn">打つ！</button>
   <button class="gold hidden" id="placeBtn">ここに置く</button>
 
   <div id="leftCtl" class="hidden">
@@ -182,8 +201,8 @@
         <summary>遊び方・ルール</summary>
         <ul>
           <li><b>狙う</b>：画面を左右にドラッグ。🎥で俯瞰カメラに切り替えると、タップした方向を狙える。◀▶で微調整。</li>
-          <li><b>パワー</b>：右のバーを上下にドラッグして「打つ！」。</li>
-          <li><b>スピン</b>：左下の白い丸をタップ。上＝押し球、下＝引き球、左右＝横回転。</li>
+          <li><b>打つ</b>：棒（キュー）を下にドラッグして引き、放すと打つ。引くほど強い。右のキューを引いてもOK。</li>
+          <li><b>スピン</b>：左下の白い丸をタップすると大きく開くので、つく位置を選ぶ。上＝押し球、下＝引き球、左右＝横回転。</li>
           <li>最初に落とした球で<b>ソリッド（1〜7）</b>／<b>ストライプ（9〜15）</b>が決まる。ブレイクで入ってもまだ未決定。</li>
           <li>自分の球を落とせば継続。ファウル（手玉が落ちる／当たらない／相手の球に先に当たる等）は相手が手玉を好きな場所に置ける。</li>
           <li>自分の球を全部落としたら最後に<b>8ボール</b>。先に8を落としたり、8でファウルすると負け。</li>
@@ -192,6 +211,18 @@
       </details>
       <button id="leaveBtn">🚪 部屋を退出</button>
       <button id="menuClose">閉じる</button>
+    </div>
+  </div>
+  <div id="spinOverlay" class="hidden">
+    <div id="spinCard">
+      <h2>スピンを選ぶ</h2>
+      <p>手玉のつく位置をドラッグで選んでね</p>
+      <div id="spinBig"><div class="ring"></div><div id="spinBigDot"></div></div>
+      <div class="spin-labels"><span>← 左回転</span><span>上：押し球／下：引き球</span><span>右回転 →</span></div>
+      <div id="spinBtns">
+        <button id="spinReset">中心に戻す</button>
+        <button class="primary" id="spinDone">決定</button>
+      </div>
     </div>
   </div>
   <div id="toast"></div>
@@ -207,7 +238,7 @@ const S = 0.01;                                      // サーバー→3Dスケ�
 const to3 = (x, y) => ({ x: (x - TW / 2) * S, z: (y - TH / 2) * S });
 
 let session = null, state = null, es = null;
-let aimAngle = 0, spinX = 0, spinY = 0, power = 0.45;
+let aimAngle = 0, spinX = 0, spinY = 0, charge = 0;
 let placePos = null, display = {};
 let lastPhase = null, lastPocketed = 0, lastStampSeq = 0, lastTurnKey = '';
 let camManual = null;                                // null=自動 / 'aim' / 'over'
@@ -263,7 +294,7 @@ function enterRoom(data) {
   localStorage.setItem('billiards-name', $('nameInput').value.trim());
   history.replaceState(null, '', `?room=${data.code}`);
   $('lobby').classList.add('hidden');
-  for (const id of ['topbar', 'powerWrap', 'shootBtn', 'leftCtl', 'actionBar']) $(id).classList.remove('hidden');
+  for (const id of ['topbar', 'pullWrap', 'leftCtl', 'actionBar']) $(id).classList.remove('hidden');
   onState(data.state);
   connect();
 }
@@ -311,11 +342,11 @@ $('startBtn').onclick = () => action('start');
 $('cpuBtn').onclick = () => action('startCpu');
 $('rematchBtn').onclick = () => action('rematch');
 $('queueBtn').onclick = () => action('queue');
-$('shootBtn').onclick = () => {
+function shootNow(p) {
   if (!myTurn() || state.ballInHand) return;
   clickSound();
-  action('shoot', { angle: aimAngle, power, spinX, spinY });
-};
+  action('shoot', { angle: aimAngle, power: Math.max(0.05, Math.min(1, p)), spinX, spinY });
+}
 $('placeBtn').onclick = () => { if (placePos) action('placeCue', { x: placePos.x, y: placePos.y }); };
 for (const s of ['👏', '😲', '🔥', '😂', '🎱', '👍']) {
   const b = document.createElement('button'); b.textContent = s;
@@ -332,32 +363,89 @@ function localUV(el, e) {
 }
 function localDelta(dx, dy) { return isRotated() ? { dx: dy, dy: -dx } : { dx, dy }; }
 
-/* パワー（縦バー） */
-function setPower(p) {
-  power = Math.max(0.05, Math.min(1, p));
-  $('powerFill').style.height = (power * 100) + '%';
-  $('powerThumb').style.bottom = (power * 100) + '%';
-  $('powerLabel').textContent = Math.round(power * 100) + '%';
+/* キューを引いて放つ（右のキュー／画面を下ドラッグ共通） */
+function setCharge(p) {
+  charge = Math.max(0, Math.min(1, p));
+  $('pullFill').style.height = (charge * 100) + '%';
+  const track = $('pullTrack');
+  const travel = Math.max(0, track.clientHeight - 80);
+  $('pullCue').style.top = (8 + charge * travel) + 'px';
+  $('pullPct').textContent = charge > 0.01 ? Math.round(charge * 100) + '%' : '';
 }
-setPower(power);
-let powerDrag = false;
-const powerFromEvent = (e) => { const { v } = localUV($('powerTrack'), e); setPower(1 - v); };
-$('powerTrack').addEventListener('pointerdown', (e) => { powerDrag = true; $('powerTrack').setPointerCapture(e.pointerId); powerFromEvent(e); });
-$('powerTrack').addEventListener('pointermove', (e) => { if (powerDrag) powerFromEvent(e); });
-for (const ev of ['pointerup', 'pointercancel']) $('powerTrack').addEventListener(ev, () => { powerDrag = false; });
+function releaseCharge() {
+  const p = charge;
+  setCharge(0);
+  if (p >= 0.07) shootNow(p);
+}
+let pullDrag = null;
+$('pullTrack').addEventListener('pointerdown', (e) => {
+  e.preventDefault();
+  if (!myTurn() || state.ballInHand) return;
+  pullDrag = { startY: e.clientY, startX: e.clientX };
+  try { $('pullTrack').setPointerCapture(e.pointerId); } catch (_) {}
+});
+$('pullTrack').addEventListener('pointermove', (e) => {
+  if (!pullDrag) return;
+  e.preventDefault();
+  const d = localDelta(e.clientX - pullDrag.startX, e.clientY - pullDrag.startY);
+  setCharge(d.dy / 230);
+});
+for (const ev of ['pointerup', 'pointercancel']) $('pullTrack').addEventListener(ev, () => {
+  if (!pullDrag) return;
+  pullDrag = null;
+  releaseCharge();
+});
+/* PC：スペース長押しで溜めて放つ */
+let spaceTimer = null;
+window.addEventListener('keydown', (e) => {
+  if (e.code !== 'Space' || e.repeat || !myTurn() || state.ballInHand) return;
+  if (document.activeElement && document.activeElement.tagName === 'INPUT') return;
+  e.preventDefault();
+  spaceTimer = setInterval(() => setCharge(charge + 0.02), 30);
+});
+window.addEventListener('keyup', (e) => {
+  if (e.code !== 'Space') return;
+  if (spaceTimer) { clearInterval(spaceTimer); spaceTimer = null; releaseCharge(); }
+});
 
-/* スピン */
-$('spinPad').addEventListener('pointerdown', (e) => {
-  const { u, v } = localUV($('spinPad'), e);
-  let x = u * 2 - 1, y = v * 2 - 1;
+/* スピン（タップで拡大セレクター） */
+function setSpin(x, y) {
   const len = Math.hypot(x, y);
   if (len > 0.85) { x *= 0.85 / len; y *= 0.85 / len; }
   spinX = x; spinY = -y;
-  $('spinDot').style.left = (50 + x * 50) + '%';
-  $('spinDot').style.top = (50 + y * 50) + '%';
+  for (const id of ['spinDot', 'spinBigDot']) {
+    $(id).style.left = (50 + x * 50) + '%';
+    $(id).style.top = (50 + y * 50) + '%';
+  }
+}
+$('spinPad').addEventListener('pointerdown', (e) => {
+  e.preventDefault();
+  $('spinOverlay').classList.remove('hidden');
 });
-$('spinPad').addEventListener('dblclick', () => {
-  spinX = spinY = 0; $('spinDot').style.left = '50%'; $('spinDot').style.top = '50%';
+let spinDrag = false;
+const spinFromEvent = (e) => {
+  const { u, v } = localUV($('spinBig'), e);
+  setSpin(u * 2 - 1, v * 2 - 1);
+};
+$('spinBig').addEventListener('pointerdown', (e) => {
+  e.preventDefault(); spinDrag = true;
+  try { $('spinBig').setPointerCapture(e.pointerId); } catch (_) {}
+  spinFromEvent(e);
+});
+$('spinBig').addEventListener('pointermove', (e) => { if (spinDrag) { e.preventDefault(); spinFromEvent(e); } });
+for (const ev of ['pointerup', 'pointercancel']) $('spinBig').addEventListener(ev, () => { spinDrag = false; });
+$('spinDone').onclick = () => $('spinOverlay').classList.add('hidden');
+$('spinReset').onclick = () => setSpin(0, 0);
+$('spinOverlay').addEventListener('pointerdown', (e) => {
+  if (e.target === $('spinOverlay')) $('spinOverlay').classList.add('hidden');
+});
+/* 長押しの文字選択・メニューを出さない */
+$('app').addEventListener('contextmenu', (e) => {
+  if (e.target.tagName !== 'INPUT') e.preventDefault();
+});
+document.addEventListener('selectionchange', () => {
+  const sel = window.getSelection && window.getSelection();
+  if (sel && !sel.isCollapsed && document.activeElement.tagName !== 'INPUT') sel.removeAllRanges();
 });
 
 /* 微調整（離し損ね対策つき） */
@@ -427,9 +515,8 @@ function renderHud() {
   $('queueBtn').classList.toggle('hidden', !(m && m.role === 'spectator'));
   $('queueBtn').textContent = queued ? '交代待ち中…（タップで取消）' : '次の対戦に参加したい';
   const placing = myTurn() && state.ballInHand;
-  $('shootBtn').classList.toggle('hidden', placing || !session);
+  $('pullWrap').style.opacity = myTurn() && !state.ballInHand ? '1' : '0.35';
   $('placeBtn').classList.toggle('hidden', !placing);
-  $('shootBtn').disabled = !myTurn() || state.ballInHand;
 }
 function effectiveCam() {
   if (camManual) return camManual;
@@ -544,14 +631,14 @@ const floor = new THREE.Mesh(new THREE.CircleGeometry(15, 40),
   new THREE.MeshStandardMaterial({ color: 0x101a26, roughness: 1 }));
 floor.rotation.x = -Math.PI / 2; floor.position.y = -1.82; floor.receiveShadow = true; scene.add(floor);
 for (const lx of [-3.1, 0, 3.1]) {
-  const shade = new THREE.Mesh(new THREE.ConeGeometry(0.72, 0.55, 28, 1, true),
+  const shade = new THREE.Mesh(new THREE.ConeGeometry(0.5, 0.42, 28, 1, true),
     new THREE.MeshStandardMaterial({ color: 0x173a52, roughness: 0.45, metalness: 0.3, side: THREE.DoubleSide }));
-  shade.position.set(lx, 3.55, 0); scene.add(shade);
-  const bulb = new THREE.Mesh(new THREE.CircleGeometry(0.55, 24),
+  shade.position.set(lx, 4.05, 0); scene.add(shade);
+  const bulb = new THREE.Mesh(new THREE.CircleGeometry(0.38, 24),
     new THREE.MeshBasicMaterial({ color: 0xfff2cf }));
-  bulb.rotation.x = Math.PI / 2; bulb.position.set(lx, 3.34, 0); scene.add(bulb);
+  bulb.rotation.x = Math.PI / 2; bulb.position.set(lx, 3.88, 0); scene.add(bulb);
   const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 2.4), blackMat);
-  cord.position.set(lx, 4.9, 0); scene.add(cord);
+  cord.position.set(lx, 5.4, 0); scene.add(cord);
 }
 
 /* 球 */
@@ -640,14 +727,20 @@ function pointerToTable(e) {
   if (!raycaster.ray.intersectPlane(plane, hit)) return null;
   return { x: hit.x / S + TW / 2, y: hit.z / S + TH / 2 };
 }
-let dragging = false, lastPointer = null;
+let dragging = false, lastPointer = null, gesture = null;
 canvas.addEventListener('pointerdown', (e) => {
-  dragging = true; lastPointer = { x: e.clientX, y: e.clientY };
-  canvas.setPointerCapture(e.pointerId);
+  e.preventDefault();
+  dragging = true;
+  lastPointer = { x: e.clientX, y: e.clientY };
+  gesture = { startX: e.clientX, startY: e.clientY, mode: null };
+  try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
   handleDrag(e, true);
 });
-canvas.addEventListener('pointermove', (e) => { if (dragging) handleDrag(e, false); });
-for (const ev of ['pointerup', 'pointercancel']) canvas.addEventListener(ev, () => { dragging = false; lastPointer = null; });
+canvas.addEventListener('pointermove', (e) => { if (dragging) { e.preventDefault(); handleDrag(e, false); } });
+for (const ev of ['pointerup', 'pointercancel']) canvas.addEventListener(ev, () => {
+  if (gesture && gesture.mode === 'pull') releaseCharge();
+  dragging = false; lastPointer = null; gesture = null;
+});
 function handleDrag(e, isDown) {
   if (!state || !myTurn()) { lastPointer = { x: e.clientX, y: e.clientY }; return; }
   const cue = state.balls[0];
@@ -655,9 +748,17 @@ function handleDrag(e, isDown) {
     const p = pointerToTable(e);
     if (p) placePos = { x: Math.max(BR, Math.min(TW - BR, p.x)), y: Math.max(BR, Math.min(TH - BR, p.y)) };
   } else if (effectiveCam() === 'aim') {
-    if (!isDown && lastPointer) {
-      const d = localDelta(e.clientX - lastPointer.x, e.clientY - lastPointer.y);
-      aimAngle += d.dx * 0.0032;
+    if (!isDown && gesture) {
+      const total = localDelta(e.clientX - gesture.startX, e.clientY - gesture.startY);
+      /* 下へ大きく引いたら「キューを引く」モード、横は照準 */
+      if (!gesture.mode && total.dy > 26 && total.dy > Math.abs(total.dx) * 1.15) gesture.mode = 'pull';
+      else if (!gesture.mode && Math.abs(total.dx) > 8) gesture.mode = 'aim';
+      if (gesture.mode === 'pull') {
+        setCharge((total.dy - 14) / 240);
+      } else if (lastPointer) {
+        const d = localDelta(e.clientX - lastPointer.x, e.clientY - lastPointer.y);
+        aimAngle += d.dx * 0.0032;
+      }
     }
   } else {
     const p = pointerToTable(e);
@@ -734,7 +835,7 @@ function updateGuide(balls) {
   ]);
   guide.computeLineDistances();
   /* キュー：手玉の後ろ、少し浮かせて構える */
-  const pull = 0.3 + power * 0.55 + Math.sin(performance.now() / 420) * 0.02;
+  const pull = 0.16 + charge * 0.95 + (charge > 0.01 ? 0 : Math.sin(performance.now() / 420) * 0.02);
   cueGroup.position.set(c3.x - dx * (1.72 + pull), 0.24, c3.z - dy * (1.72 + pull));
   cueGroup.rotation.set(0, -aimAngle, 0);
   cueGroup.rotateZ(0.045);
