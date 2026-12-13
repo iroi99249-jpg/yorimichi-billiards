@@ -17,7 +17,7 @@
   @media (orientation:portrait){
     #app{inset:auto;left:50%;top:50%;width:100dvh;height:100dvw;transform:translate(-50%,-50%) rotate(90deg)}
   }
-  #gl{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;user-select:none;-webkit-user-select:none}
+  #gl{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;user-select:none;-webkit-user-select:none;transform:translateZ(0)}
   .vignette{position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,transparent 58%,rgba(0,0,0,.5) 100%)}
   button{font:inherit;color:var(--text);background:rgba(16,24,38,.72);border:1px solid rgba(255,255,255,.22);
     border-radius:999px;padding:9px 16px;cursor:pointer;backdrop-filter:blur(6px);
@@ -49,7 +49,7 @@
     display:flex;flex-direction:column;align-items:center;gap:8px;z-index:6}
   #pullLabel{font-size:12px;font-weight:800;text-shadow:0 1px 5px #000;text-align:center;line-height:1.35}
   #pullTrack{flex:1;width:82px;min-height:230px;border-radius:999px;background:rgba(10,16,26,.62);
-    border:1px solid rgba(255,255,255,.32);position:relative;touch-action:none;cursor:grab;backdrop-filter:blur(8px);
+    border:1px solid rgba(255,255,255,.32);position:relative;touch-action:none;cursor:grab;
     overflow:hidden;box-shadow:0 5px 18px rgba(0,0,0,.28);}
   #pullTrack:active{border-color:rgba(85,214,245,.8);background:rgba(10,20,32,.78)}
   #pullFill{position:absolute;left:0;right:0;top:0;height:0;pointer-events:none;
@@ -954,6 +954,16 @@ function frame() {
   }
 }
 frame();
+setTimeout(() => {
+  try {
+    const gl = renderer.getContext();
+    window.__showErr('diag app=' + app.clientWidth + 'x' + app.clientHeight +
+      ' canvas=' + canvas.width + 'x' + canvas.height +
+      ' css=' + canvas.clientWidth + 'x' + canvas.clientHeight +
+      ' buf=' + gl.drawingBufferWidth + 'x' + gl.drawingBufferHeight +
+      ' gl=' + gl.getParameter(gl.VERSION));
+  } catch (e) { window.__showErr('diag fail ' + e.message); }
+}, 1200);
 
 /* 初期化 */
 $('nameInput').value = localStorage.getItem('billiards-name') || '';
