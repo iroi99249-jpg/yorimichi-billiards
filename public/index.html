@@ -384,27 +384,20 @@ const pullTrack = $('pullTrack');
 pullTrack.addEventListener('pointerdown', (e) => {
   e.preventDefault();
   if (!myTurn() || state.ballInHand || pullDrag) return;
-  pullDrag = { pointerId: e.pointerId, startX: e.clientX, startY: e.clientY, hold: 0 };
+  pullDrag = { pointerId: e.pointerId, startX: e.clientX, startY: e.clientY };
   try { pullTrack.setPointerCapture(e.pointerId); } catch (_) {}
-  /* 指を置いたままでも少しずつ溜まる。ドラッグ操作を優先し、補助チャージは控えめにする */
-  pullDrag.timer = setInterval(() => {
-    if (!pullDrag) return;
-    pullDrag.hold = Math.min(1, pullDrag.hold + 0.008);
-    if (pullDrag.hold > charge) setCharge(pullDrag.hold);
-  }, 40);
 });
 pullTrack.addEventListener('pointermove', (e) => {
   if (!pullDrag || e.pointerId !== pullDrag.pointerId) return;
   e.preventDefault();
   const d = localDelta(e.clientX - pullDrag.startX, e.clientY - pullDrag.startY);
-  /* トラックの長さに合わせて、短いドラッグでも最大パワーまで届く */
+  /* ドラッグした距離だけでパワーを決定。指を止めても自動では増えない */
   const travel = Math.max(170, pullTrack.clientHeight - 72);
   const dragPower = Math.min(1, Math.abs(d.dy) / travel);
-  setCharge(Math.max(pullDrag.hold, dragPower));
+  setCharge(dragPower);
 });
 function finishPull(cancelled = false) {
   if (!pullDrag) return;
-  clearInterval(pullDrag.timer);
   pullDrag = null;
   if (cancelled) setCharge(0);
   else releaseCharge();
