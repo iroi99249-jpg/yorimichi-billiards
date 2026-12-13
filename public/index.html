@@ -45,10 +45,10 @@
   .icon-btn{width:42px;height:42px;padding:0;border-radius:50%;font-size:18px;display:grid;place-items:center;flex:none}
 
   /* 右：キューを引いて放つ */
-  #pullWrap{position:absolute;right:calc(12px + env(safe-area-inset-right));top:50%;transform:translateY(-50%);
-    height:min(80%,430px);display:flex;flex-direction:column;align-items:center;gap:8px;z-index:5}
+  #pullWrap{position:absolute;right:calc(12px + env(safe-area-inset-right));top:72px;bottom:14px;
+    display:flex;flex-direction:column;align-items:center;gap:8px;z-index:6}
   #pullLabel{font-size:12px;font-weight:800;text-shadow:0 1px 5px #000;text-align:center;line-height:1.35}
-  #pullTrack{flex:1;width:52px;border-radius:999px;background:rgba(10,16,26,.55);
+  #pullTrack{flex:1;width:58px;border-radius:999px;background:rgba(10,16,26,.55);
     border:1px solid rgba(255,255,255,.25);position:relative;touch-action:none;cursor:grab;backdrop-filter:blur(6px);overflow:hidden}
   #pullFill{position:absolute;left:0;right:0;top:0;height:0;pointer-events:none;
     background:linear-gradient(180deg,#2e9e6b,#f5c451 62%,#e85454);opacity:.85}
@@ -381,17 +381,23 @@ let pullDrag = null;
 $('pullTrack').addEventListener('pointerdown', (e) => {
   e.preventDefault();
   if (!myTurn() || state.ballInHand) return;
-  pullDrag = { startY: e.clientY, startX: e.clientX };
+  pullDrag = { startY: e.clientY, startX: e.clientX, hold: 0 };
   try { $('pullTrack').setPointerCapture(e.pointerId); } catch (_) {}
+  /* 押さえているだけでも溜まる（引く操作の取りこぼし対策） */
+  pullDrag.timer = setInterval(() => {
+    pullDrag.hold = Math.min(1, pullDrag.hold + 0.012);
+    if (pullDrag.hold > charge) setCharge(pullDrag.hold);
+  }, 30);
 });
 $('pullTrack').addEventListener('pointermove', (e) => {
   if (!pullDrag) return;
   e.preventDefault();
   const d = localDelta(e.clientX - pullDrag.startX, e.clientY - pullDrag.startY);
-  setCharge(d.dy / 380);
+  setCharge(Math.max(pullDrag.hold, Math.abs(d.dy) / 380));
 });
 for (const ev of ['pointerup', 'pointercancel']) $('pullTrack').addEventListener(ev, () => {
   if (!pullDrag) return;
+  clearInterval(pullDrag.timer);
   pullDrag = null;
   releaseCharge();
 });
@@ -692,17 +698,51 @@ cueTip.rotation.z = Math.PI / 2; cueTip.position.x = 1.67;
 cueGroup.add(cueShaft, cueButt, cueTip);
 cueGroup.traverse(o => { o.castShadow = true; });
 scene.add(cueGroup);
-/* 照準ガイド */
-const guideMat = new THREE.LineDashedMaterial({ color: 0xffffff, dashSize: 0.11, gapSize: 0.08, transparent: true, opacity: 0.85 });
-const guide = new THREE.Line(new THREE.BufferGeometry(), guideMat);
-scene.add(guide);
-const targetMat = new THREE.LineBasicMaterial({ color: 0xf5c451, transparent: true, opacity: 0.95 });
-const targetLine = new THREE.Line(new THREE.BufferGeometry(), targetMat);
-scene.add(targetLine);
-const ghost = new THREE.Mesh(new THREE.TorusGeometry(BR * S, 0.008, 8, 32),
-  new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.65 }));
-ghost.rotation.x = Math.PI / 2;
+/* 照準ガイド（太い帯で見やすく） */
+function dashTexture() {
+  const c = document.createElement('canvas'); c.width = 64; c.height = 16;
+  const g = c.getContext('2d');
+  g.fillStyle = '#ffffff';
+  g.beginPath(); g.roundRect(0, 1, 40, 14, 7); g.fill();
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = THREE.RepeatWrapping;
+  return tex;
+}
+const guideTex = dashTexture();
+function makeStrip(width, mat) {
+  const geo = new THREE.PlaneGeometry(1, width);
+  geo.translate(0.5, 0, 0);
+  geo.rotateX(-Math.PI / 2);
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.position.y = 0.014;
+  mesh.renderOrder = 3;
+  scene.add(mesh);
+  return mesh;
+}
+const guide = makeStrip(0.05, new THREE.MeshBasicMaterial({
+  map: guideTex, color: 0xc8f6ff, transparent: true, opacity: 0.95, depthWrite: false, side: THREE.DoubleSide }));
+const targetLine = makeStrip(0.065, new THREE.MeshBasicMaterial({
+  color: 0xffc93c, transparent: true, opacity: 0.95, depthWrite: false, side: THREE.DoubleSide }));
+const targetEnd = new THREE.Mesh(new THREE.TorusGeometry(0.09, 0.02, 8, 28),
+  new THREE.MeshBasicMaterial({ color: 0xffc93c, transparent: true, opacity: 0.95, depthWrite: false }));
+targetEnd.rotation.x = Math.PI / 2; targetEnd.position.y = 0.02; targetEnd.renderOrder = 3;
+scene.add(targetEnd);
+function setStrip(mesh, from, to) {
+  const dx = to.x - from.x, dz = to.z - from.z;
+  const len = Math.hypot(dx, dz);
+  mesh.position.set(from.x, 0.014, from.z);
+  mesh.rotation.y = -Math.atan2(dz, dx);
+  mesh.scale.x = Math.max(len, 0.001);
+  return len;
+}
+const ghost = new THREE.Mesh(new THREE.TorusGeometry(BR * S, 0.017, 8, 36),
+  new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9, depthWrite: false }));
+ghost.rotation.x = Math.PI / 2; ghost.renderOrder = 3;
 scene.add(ghost);
+const ghostFill = new THREE.Mesh(new THREE.CircleGeometry(BR * S, 32),
+  new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.28, depthWrite: false }));
+ghostFill.rotation.x = -Math.PI / 2; ghostFill.renderOrder = 2;
+scene.add(ghostFill);
 const placeRing = new THREE.Mesh(new THREE.TorusGeometry(BR * S + 0.05, 0.012, 8, 36),
   new THREE.MeshBasicMaterial({ color: 0x55d6f5 }));
 placeRing.rotation.x = Math.PI / 2;
@@ -750,11 +790,11 @@ function handleDrag(e, isDown) {
   } else if (effectiveCam() === 'aim') {
     if (!isDown && gesture) {
       const total = localDelta(e.clientX - gesture.startX, e.clientY - gesture.startY);
-      /* 下へ大きく引いたら「キューを引く」モード、横は照準 */
-      if (!gesture.mode && total.dy > 26 && total.dy > Math.abs(total.dx) * 1.15) gesture.mode = 'pull';
-      else if (!gesture.mode && Math.abs(total.dx) > 8) gesture.mode = 'aim';
+      /* 下へ引いたら「キューを引く」、横は照準。照準中でも大きく引けば引くモードへ切替 */
+      if (total.dy > 20 && total.dy > Math.abs(total.dx) * 0.75) gesture.mode = 'pull';
+      else if (!gesture.mode && Math.abs(total.dx) > 18 && Math.abs(total.dx) > Math.abs(total.dy)) gesture.mode = 'aim';
       if (gesture.mode === 'pull') {
-        setCharge((total.dy - 14) / 380);
+        setCharge(Math.max(0, (total.dy - 10) / 380));
       } else if (lastPointer) {
         const d = localDelta(e.clientX - lastPointer.x, e.clientY - lastPointer.y);
         aimAngle += d.dx * 0.0032;
@@ -789,7 +829,7 @@ function updateCamera(cueDisp) {
 
 function updateGuide(balls) {
   const show = myTurn() && !state.ballInHand && balls[0].active;
-  guide.visible = targetLine.visible = ghost.visible = !!show;
+  guide.visible = targetLine.visible = ghost.visible = ghostFill.visible = targetEnd.visible = !!show;
   cueGroup.visible = !!show;
   placeRing.visible = !!(myTurn() && state.ballInHand && placePos);
   if (placeRing.visible) {
@@ -817,23 +857,29 @@ function updateGuide(balls) {
     const gx = cue.x + dx * best.hit, gy = cue.y + dy * best.hit;
     end = to3(gx, gy);
     ghost.position.set(end.x, 0.02, end.z);
+    ghostFill.position.set(end.x, 0.013, end.z);
     const bd = display[best.ball.n];
     const tx = bd.x - gx, ty = bd.y - gy, tl = Math.hypot(tx, ty) || 1;
-    const b3 = to3(bd.x, bd.y), t3 = to3(bd.x + tx / tl * 110, bd.y + ty / tl * 110);
-    targetLine.geometry.setFromPoints([new THREE.Vector3(b3.x, 0.03, b3.z), new THREE.Vector3(t3.x, 0.03, t3.z)]);
-    targetLine.visible = true;
+    const ux = tx / tl, uy = ty / tl;
+    /* 的球の進路はクッション際まで伸ばす */
+    let reach = 300;
+    if (ux > 0) reach = Math.min(reach, (TW - bd.x) / ux); if (ux < 0) reach = Math.min(reach, -bd.x / ux);
+    if (uy > 0) reach = Math.min(reach, (TH - bd.y) / uy); if (uy < 0) reach = Math.min(reach, -bd.y / uy);
+    reach = Math.max(120, Math.min(300, reach));
+    const b3 = to3(bd.x, bd.y), t3 = to3(bd.x + ux * reach, bd.y + uy * reach);
+    setStrip(targetLine, b3, t3);
+    targetEnd.position.set(t3.x, 0.02, t3.z);
+    targetLine.visible = targetEnd.visible = true;
   } else {
     let t = 1600;
     if (dx > 0) t = Math.min(t, (TW - BR - cue.x) / dx); if (dx < 0) t = Math.min(t, (BR - cue.x) / dx);
     if (dy > 0) t = Math.min(t, (TH - BR - cue.y) / dy); if (dy < 0) t = Math.min(t, (BR - cue.y) / dy);
     end = to3(cue.x + dx * t, cue.y + dy * t);
-    ghost.visible = false; targetLine.visible = false;
+    ghost.visible = ghostFill.visible = false; targetLine.visible = targetEnd.visible = false;
   }
-  guide.geometry.setFromPoints([
-    new THREE.Vector3(c3.x + dx * 0.16, 0.03, c3.z + dy * 0.16),
-    new THREE.Vector3(end.x, 0.03, end.z),
-  ]);
-  guide.computeLineDistances();
+  const guideLen = setStrip(guide,
+    { x: c3.x + dx * 0.16, z: c3.z + dy * 0.16 }, end);
+  guideTex.repeat.x = Math.max(1, guideLen / 0.24);
   /* キュー：手玉の後ろ、少し浮かせて構える */
   const pull = 0.16 + charge * 0.95 + (charge > 0.01 ? 0 : Math.sin(performance.now() / 420) * 0.02);
   /* 先端の高さ＝手玉中心＋スピン上下、横位置＝スピン左右。尻側が少し上がる傾き */
@@ -874,6 +920,7 @@ function frame() {
       mesh.rotateOnWorldAxis(axis, move / (BR * S));
     }
   }
+  guideTex.offset.x -= 0.014;
   updateGuide(balls);
   updateCamera(display[0]);
   renderer.render(scene, camera);
