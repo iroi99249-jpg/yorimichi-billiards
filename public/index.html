@@ -16,6 +16,7 @@
   #app{position:fixed;inset:0;overflow:hidden;background:#0a111e}
   @media (orientation:portrait){
     #app{inset:auto;left:50%;top:50%;width:100dvh;height:100dvw;transform:translate(-50%,-50%) rotate(90deg)}
+    html.norotate #app{inset:0;left:0;top:0;width:auto;height:auto;transform:none}
   }
   #gl{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;user-select:none;-webkit-user-select:none;transform:translateZ(0)}
   .vignette{position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,transparent 58%,rgba(0,0,0,.5) 100%)}
@@ -146,6 +147,7 @@
 window.__showErr = (msg) => { const el = document.getElementById('errToast'); if (el) { el.style.display = 'block'; el.textContent = String(msg).slice(0, 400); } };
 window.addEventListener('error', (e) => window.__showErr('Error: ' + (e.message || e.type)));
 window.addEventListener('unhandledrejection', (e) => window.__showErr('Rejection: ' + (e.reason && e.reason.message || e.reason)));
+if (new URLSearchParams(location.search).has('norotate')) document.documentElement.classList.add('norotate');
 </script>
 
   <div id="topbar" class="hidden">
@@ -363,7 +365,7 @@ for (const s of ['👏', '😲', '🔥', '😂', '🎱', '👍']) {
 }
 
 /* 回転表示（縦向き）でもポインタ座標をアプリ内座標へ変換する */
-const isRotated = () => window.matchMedia('(orientation: portrait)').matches;
+const isRotated = () => !document.documentElement.classList.contains('norotate') && window.matchMedia('(orientation: portrait)').matches;
 function localUV(el, e) {
   const r = el.getBoundingClientRect();
   if (!isRotated()) return { u: (e.clientX - r.left) / r.width, v: (e.clientY - r.top) / r.height };
